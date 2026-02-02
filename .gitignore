@@ -1,0 +1,16 @@
+cat >> .gitignore <<'EOF'
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+
+# builds
+dist/
+build/
+
+# env
+.env
+.env.*
+EOF
