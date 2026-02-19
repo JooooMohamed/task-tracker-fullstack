@@ -10,11 +10,12 @@ const api = axios.create({
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
-    const user = localStorage.getItem("user");
-    if (user) {
-      const { token } = JSON.parse(user);
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+    // Get user from Zustand persisted storage
+    const authStorage = localStorage.getItem("auth-storage");
+    if (authStorage) {
+      const { state } = JSON.parse(authStorage);
+      if (state?.user?.token) {
+        config.headers.Authorization = `Bearer ${state.user.token}`;
       }
     }
     return config;
@@ -29,8 +30,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Clear user data on 401 Unauthorized
-      localStorage.removeItem("user");
+      // Clear auth storage on 401 Unauthorized
+      localStorage.removeItem("auth-storage");
       if (typeof window !== "undefined") {
         window.location.href = "/login";
       }

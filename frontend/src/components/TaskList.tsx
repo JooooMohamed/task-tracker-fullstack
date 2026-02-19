@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Plus, Edit, Trash2, Search } from "lucide-react";
+import {
+  Edit,
+  Trash2,
+  Search,
+  CalendarDays,
+  Tag,
+  LayoutGrid,
+  Rows,
+} from "lucide-react";
 import { ITask } from "@/types/task";
 
 interface TaskListProps {
@@ -15,8 +23,33 @@ export default function TaskList({
   onEdit,
   onStatusChange,
 }: TaskListProps) {
+  const statusLabels: Record<ITask["status"], string> = {
+    pending: "Pending",
+    "in-progress": "In Progress",
+    completed: "Completed",
+  };
+
+  const statusStyles: Record<ITask["status"], string> = {
+    pending: "bg-gray-100 text-gray-700",
+    "in-progress": "bg-amber-100 text-amber-800",
+    completed: "bg-emerald-100 text-emerald-800",
+  };
+
+  const statusBorderStyles: Record<ITask["status"], string> = {
+    pending: "border-gray-300",
+    "in-progress": "border-amber-400",
+    completed: "border-emerald-400",
+  };
+
+  const priorityStyles: Record<"low" | "medium" | "high", string> = {
+    low: "bg-blue-100 text-blue-800",
+    medium: "bg-orange-100 text-orange-800",
+    high: "bg-red-100 text-red-800",
+  };
+
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
+  const [layout, setLayout] = useState<"cards" | "compact">("cards");
   const [editTaskId, setEditTaskId] = useState<string | null>(null);
   const [editTaskValue, setEditTaskValue] = useState<string | null>(null);
 
@@ -61,6 +94,7 @@ export default function TaskList({
             type="text"
             placeholder="Search tasks..."
             className="w-full outline-none"
+            aria-label="Search tasks"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -70,69 +104,142 @@ export default function TaskList({
           className="bg-white rounded-lg shadow px-3 py-2 outline-none"
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
+          aria-label="Filter by status"
         >
-          <option>All</option>
-          <option>Pending</option>
-          <option>In Progress</option>
-          <option>Completed</option>
+          <option value="All">All</option>
+          <option value="pending">Pending</option>
+          <option value="in-progress">In Progress</option>
+          <option value="completed">Completed</option>
         </select>
+
+        <div className="flex items-center gap-2 bg-white rounded-lg shadow px-2 py-1">
+          <button
+            type="button"
+            onClick={() => setLayout("cards")}
+            className={`p-2 rounded-md transition-colors ${
+              layout === "cards"
+                ? "bg-gray-100 text-gray-900"
+                : "text-gray-500 hover:text-gray-700"
+            }`}
+            aria-label="Card view"
+            aria-pressed={layout === "cards"}
+          >
+            <LayoutGrid size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setLayout("compact")}
+            className={`p-2 rounded-md transition-colors ${
+              layout === "compact"
+                ? "bg-gray-100 text-gray-900"
+                : "text-gray-500 hover:text-gray-700"
+            }`}
+            aria-label="Compact list view"
+            aria-pressed={layout === "compact"}
+          >
+            <Rows size={16} />
+          </button>
+        </div>
       </div>
 
-      {/* Task Table */}
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-gray-50 border-b">
-            <tr>
-              <th className="px-6 py-3 font-medium text-gray-600">Task</th>
-              <th className="px-6 py-3 font-medium text-gray-600">Status</th>
-              <th className="px-6 py-3 font-medium text-gray-600 text-right">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredTasks.map((task) => (
-              <tr key={task._id} className="border-b hover:bg-gray-50">
-                <td className="px-6 py-3">
+      {/* Task Cards */}
+      {layout === "cards" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredTasks.map((task) => (
+            <div
+              key={task._id}
+              className={`bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all p-5 border-l-4 ${
+                statusBorderStyles[task.status]
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1">
                   {editTaskId === task._id ? (
                     <input
                       type="text"
                       value={editTaskValue || ""}
                       onChange={(e) => setEditTaskValue(e.target.value)}
-                      className="border px-2 py-1 rounded w-full"
+                      className="border px-3 py-2 rounded-lg w-full"
                     />
                   ) : (
-                    task.title
+                    <h3 className="text-lg font-semibold text-gray-900">
+                      {task.title}
+                    </h3>
                   )}
-                </td>
-                <td className="px-6 py-3">
-                  <select
-                    value={task.status}
-                    onChange={(e) =>
-                      onStatusChange(
-                        task._id,
-                        e.target.value as ITask["status"],
-                      )
-                    }
-                    className="border rounded px-2 py-1"
+                  {task.description && (
+                    <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                      {task.description}
+                    </p>
+                  )}
+                </div>
+                {task.priority && (
+                  <span
+                    className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                      priorityStyles[task.priority]
+                    }`}
                   >
-                    <option>Pending</option>
-                    <option>In Progress</option>
-                    <option>Completed</option>
-                  </select>
-                </td>
-                <td className="px-6 py-3 flex justify-end gap-2">
+                    {task.priority}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mt-4">
+                <span
+                  className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                    statusStyles[task.status]
+                  }`}
+                >
+                  {statusLabels[task.status]}
+                </span>
+                {task.dueDate && (
+                  <span className="text-xs text-gray-500 flex items-center gap-1">
+                    <CalendarDays size={14} />
+                    {new Date(task.dueDate).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
+
+              {task.tags && task.tags.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-4">
+                  {task.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded-full flex items-center gap-1"
+                    >
+                      <Tag size={12} />
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between mt-5">
+                <select
+                  value={task.status}
+                  onChange={(e) =>
+                    onStatusChange(task._id, e.target.value as ITask["status"])
+                  }
+                  className="border rounded-lg px-2 py-1 text-xs"
+                  aria-label="Update task status"
+                >
+                  <option value="pending">Pending</option>
+                  <option value="in-progress">In Progress</option>
+                  <option value="completed">Completed</option>
+                </select>
+
+                <div className="flex items-center gap-2">
                   {editTaskId === task._id ? (
                     <button
                       onClick={handleEditSave}
-                      className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded"
+                      className="bg-green-500 hover:bg-green-600 text-white text-xs px-3 py-1.5 rounded-lg"
                     >
                       Save
                     </button>
                   ) : (
                     <button
                       onClick={() => handleEditStart(task)}
-                      className="text-blue-500 hover:text-blue-700"
+                      className="text-blue-600 hover:text-blue-800"
+                      aria-label="Edit task"
                     >
                       <Edit size={18} />
                     </button>
@@ -140,22 +247,133 @@ export default function TaskList({
                   <button
                     onClick={() => onRemove(task._id)}
                     className="text-red-500 hover:text-red-700"
+                    aria-label="Delete task"
                   >
                     <Trash2 size={18} />
                   </button>
-                </td>
-              </tr>
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {filteredTasks.length === 0 && (
+            <div
+              className="col-span-full text-center py-8 text-gray-500"
+              role="status"
+              aria-live="polite"
+            >
+              No tasks found
+            </div>
+          )}
+        </div>
+      )}
+
+      {layout === "compact" && (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
+          <ul className="divide-y">
+            {filteredTasks.map((task) => (
+              <li key={task._id} className="p-4">
+                <div
+                  className={`border-l-4 pl-4 ${
+                    statusBorderStyles[task.status]
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex-1">
+                      {editTaskId === task._id ? (
+                        <input
+                          type="text"
+                          value={editTaskValue || ""}
+                          onChange={(e) => setEditTaskValue(e.target.value)}
+                          className="border px-3 py-2 rounded-lg w-full"
+                        />
+                      ) : (
+                        <h3 className="text-base font-semibold text-gray-900">
+                          {task.title}
+                        </h3>
+                      )}
+                      {task.description && (
+                        <p className="text-sm text-gray-500 mt-1 line-clamp-1">
+                          {task.description}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        <span
+                          className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                            statusStyles[task.status]
+                          }`}
+                        >
+                          {statusLabels[task.status]}
+                        </span>
+                        {task.priority && (
+                          <span
+                            className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                              priorityStyles[task.priority]
+                            }`}
+                          >
+                            {task.priority}
+                          </span>
+                        )}
+                        {task.dueDate && (
+                          <span className="text-xs text-gray-500 flex items-center gap-1">
+                            <CalendarDays size={14} />
+                            {new Date(task.dueDate).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={task.status}
+                        onChange={(e) =>
+                          onStatusChange(
+                            task._id,
+                            e.target.value as ITask["status"],
+                          )
+                        }
+                        className="border rounded-lg px-2 py-1 text-xs"
+                        aria-label="Update task status"
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                      </select>
+                      {editTaskId === task._id ? (
+                        <button
+                          onClick={handleEditSave}
+                          className="bg-green-500 hover:bg-green-600 text-white text-xs px-3 py-1.5 rounded-lg"
+                        >
+                          Save
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleEditStart(task)}
+                          className="text-blue-600 hover:text-blue-800"
+                          aria-label="Edit task"
+                        >
+                          <Edit size={18} />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onRemove(task._id)}
+                        className="text-red-500 hover:text-red-700"
+                        aria-label="Delete task"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </li>
             ))}
             {filteredTasks.length === 0 && (
-              <tr>
-                <td colSpan={3} className="text-center py-4 text-gray-500">
-                  No tasks found
-                </td>
-              </tr>
+              <li className="text-center py-8 text-gray-500" role="status">
+                No tasks found
+              </li>
             )}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

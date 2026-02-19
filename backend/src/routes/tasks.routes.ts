@@ -4,6 +4,7 @@ import {
   createTask,
   updateTask,
   deleteTask,
+  reorderTasks,
 } from "../controllers/task.controller";
 import { protect } from "../middleware/auth.middleware";
 
@@ -14,6 +15,7 @@ router.use(protect);
 
 router.get("/", getTasks);
 router.post("/", createTask);
+router.put("/reorder", reorderTasks);
 router.put("/:id", updateTask);
 router.delete("/:id", deleteTask);
 
