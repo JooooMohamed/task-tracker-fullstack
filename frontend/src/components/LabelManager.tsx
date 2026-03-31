@@ -1,7 +1,5 @@
 import { useState, useEffect } from "react";
-import api from "@/utils/api";
-import toast from "react-hot-toast";
-import { ILabel } from "@/types/task";
+import { useLabelStore } from "@/store/labelStore";
 import { Plus, X, Tag, Palette } from "lucide-react";
 
 const PRESET_COLORS = [
@@ -22,55 +20,37 @@ interface Props {
 }
 
 export default function LabelManager({ onClose }: Props) {
-  const [labels, setLabels] = useState<ILabel[]>([]);
+  const labels = useLabelStore((s) => s.labels);
+  const fetchLabels = useLabelStore((s) => s.fetchLabels);
+  const createLabel = useLabelStore((s) => s.createLabel);
+  const updateLabelAction = useLabelStore((s) => s.updateLabel);
+  const deleteLabelAction = useLabelStore((s) => s.deleteLabel);
+
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState("#6366f1");
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState("");
 
-  const fetch = async () => {
-    try {
-      const res = await api.get("/api/labels");
-      setLabels(res.data);
-    } catch {}
-  };
-
   useEffect(() => {
-    fetch();
+    fetchLabels();
   }, []);
 
   const create = async () => {
     if (!newName.trim()) return;
     try {
-      await api.post("/api/labels", { name: newName.trim(), color: newColor });
+      await createLabel(newName.trim(), newColor);
       setNewName("");
-      toast.success("Label created");
-      fetch();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Failed");
-    }
+    } catch {}
   };
 
   const update = async (id: string) => {
-    try {
-      await api.put(`/api/labels/${id}`, { name: editName, color: editColor });
-      setEditId(null);
-      toast.success("Label updated");
-      fetch();
-    } catch {
-      toast.error("Failed to update");
-    }
+    await updateLabelAction(id, { name: editName, color: editColor });
+    setEditId(null);
   };
 
   const remove = async (id: string) => {
-    try {
-      await api.delete(`/api/labels/${id}`);
-      toast.success("Label deleted");
-      fetch();
-    } catch {
-      toast.error("Failed to delete");
-    }
+    await deleteLabelAction(id);
   };
 
   return (

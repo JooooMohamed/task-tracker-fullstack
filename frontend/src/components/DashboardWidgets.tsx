@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import api from "@/utils/api";
-import { IFocusStats, IActivity, ITask } from "@/types/task";
+import { IFocusStats, IActivity } from "@/types/task";
+import { useTaskStore } from "@/store/taskStore";
 import {
   Timer,
   Flame,
@@ -31,11 +32,8 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: "overdue", label: "Overdue Tasks", visible: true, order: 5 },
 ];
 
-interface Props {
-  tasks: ITask[];
-}
-
-export default function DashboardWidgets({ tasks }: Props) {
+export default function DashboardWidgets() {
+  const tasks = useTaskStore((s) => s.tasks);
   const [widgets, setWidgets] = useState<WidgetConfig[]>(DEFAULT_WIDGETS);
   const [focusStats, setFocusStats] = useState<IFocusStats | null>(null);
   const [recentActivity, setRecentActivity] = useState<IActivity[]>([]);

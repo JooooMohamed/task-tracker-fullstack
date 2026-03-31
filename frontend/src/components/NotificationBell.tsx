@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import api from "@/utils/api";
-import { INotification } from "@/types/task";
+import { useNotificationStore } from "@/store/notificationStore";
 import { useRouter } from "next/router";
 import {
   Bell,
@@ -16,38 +15,31 @@ import {
 } from "lucide-react";
 
 export default function NotificationBell() {
-  const [notifications, setNotifications] = useState<INotification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const notifications = useNotificationStore((s) => s.notifications);
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const fetchNotifications = useNotificationStore((s) => s.fetchNotifications);
+  const fetchUnreadCount = useNotificationStore((s) => s.fetchUnreadCount);
+  const checkDeadlinesAction = useNotificationStore((s) => s.checkDeadlines);
+  const markRead = useNotificationStore((s) => s.markAsRead);
+  const markAllRead = useNotificationStore((s) => s.markAllAsRead);
+  const deleteNotif = useNotificationStore((s) => s.deleteNotification);
+
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  const fetchNotifications = async () => {
-    try {
-      const [notifRes, countRes] = await Promise.all([
-        api.get("/api/notifications?limit=20"),
-        api.get("/api/notifications/unread-count"),
-      ]);
-      setNotifications(notifRes.data);
-      setUnreadCount(countRes.data.count);
-    } catch {}
-  };
-
-  // Also trigger deadline check periodically
-  const checkDeadlines = async () => {
-    try {
-      await api.post("/api/notifications/check-deadlines");
-      fetchNotifications();
-    } catch {}
-  };
-
   useEffect(() => {
     fetchNotifications();
-    checkDeadlines();
+    fetchUnreadCount();
+    checkDeadlinesAction().then(() => {
+      fetchNotifications();
+      fetchUnreadCount();
+    });
     const interval = setInterval(
       () => {
         fetchNotifications();
-        checkDeadlines();
+        fetchUnreadCount();
+        checkDeadlinesAction();
       },
       5 * 60 * 1000,
     ); // every 5 minutes
@@ -63,33 +55,6 @@ export default function NotificationBell() {
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
-
-  const markRead = async (id: string) => {
-    try {
-      await api.put(`/api/notifications/${id}/read`);
-      setNotifications((prev) =>
-        prev.map((n) => (n._id === id ? { ...n, read: true } : n)),
-      );
-      setUnreadCount((c) => Math.max(0, c - 1));
-    } catch {}
-  };
-
-  const markAllRead = async () => {
-    try {
-      await api.put("/api/notifications/read-all");
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      setUnreadCount(0);
-    } catch {}
-  };
-
-  const deleteNotif = async (id: string) => {
-    try {
-      await api.delete(`/api/notifications/${id}`);
-      const n = notifications.find((x) => x._id === id);
-      setNotifications((prev) => prev.filter((x) => x._id !== id));
-      if (n && !n.read) setUnreadCount((c) => Math.max(0, c - 1));
-    } catch {}
-  };
 
   const typeIcons: Record<string, React.ReactNode> = {
     due_soon: <Clock size={14} className="text-amber-500" />,
@@ -117,7 +82,10 @@ export default function NotificationBell() {
       <button
         onClick={() => {
           setIsOpen(!isOpen);
-          if (!isOpen) fetchNotifications();
+          if (!isOpen) {
+            fetchNotifications();
+            fetchUnreadCount();
+          }
         }}
         className="relative p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all"
         aria-label="Notifications"

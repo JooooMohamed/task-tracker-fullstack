@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import api from "@/utils/api";
+import { useTemplateStore } from "@/store/templateStore";
+import { useLabelStore } from "@/store/labelStore";
 import toast from "react-hot-toast";
-import { ITaskTemplate, ILabel } from "@/types/task";
 import {
   X,
   Copy,
@@ -19,10 +19,15 @@ interface Props {
 }
 
 export default function TemplateManager({ onClose, onTaskCreated }: Props) {
-  const [templates, setTemplates] = useState<ITaskTemplate[]>([]);
-  const [labels, setLabels] = useState<ILabel[]>([]);
+  const templates = useTemplateStore((s) => s.templates);
+  const loading = useTemplateStore((s) => s.isLoading);
+  const fetchTemplates = useTemplateStore((s) => s.fetchTemplates);
+  const createTemplateAction = useTemplateStore((s) => s.createTemplate);
+  const deleteTemplateAction = useTemplateStore((s) => s.deleteTemplate);
+  const useTemplateAction = useTemplateStore((s) => s.useTemplate);
+  const labels = useLabelStore((s) => s.labels);
+  const fetchLabels = useLabelStore((s) => s.fetchLabels);
   const [showCreate, setShowCreate] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   // Create form
   const [name, setName] = useState("");
@@ -38,68 +43,44 @@ export default function TemplateManager({ onClose, onTaskCreated }: Props) {
   const [useTitle, setUseTitle] = useState("");
   const [useDueDate, setUseDueDate] = useState("");
 
-  const fetchAll = async () => {
-    try {
-      const [tRes, lRes] = await Promise.all([
-        api.get("/api/templates"),
-        api.get("/api/labels"),
-      ]);
-      setTemplates(tRes.data);
-      setLabels(lRes.data);
-    } catch {}
-    setLoading(false);
-  };
-
   useEffect(() => {
-    fetchAll();
+    fetchTemplates();
+    fetchLabels();
   }, []);
 
   const createTemplate = async () => {
     if (!name.trim()) return toast.error("Template name required");
     try {
-      await api.post("/api/templates", {
+      await createTemplateAction({
         name: name.trim(),
         description,
         priority,
         tags: tags ? tags.split(",").map((t) => t.trim()) : [],
-        subtasks: subtasks.map((s) => ({ title: s })),
+        subtasks: subtasks.map((s) => ({ title: s })) as any,
         estimatedMinutes: estimatedMinutes
           ? parseInt(estimatedMinutes)
           : undefined,
       });
-      toast.success("Template created!");
       setShowCreate(false);
       resetForm();
-      fetchAll();
-    } catch {
-      toast.error("Failed to create template");
-    }
+    } catch {}
   };
 
   const deleteTemplate = async (id: string) => {
-    try {
-      await api.delete(`/api/templates/${id}`);
-      toast.success("Template deleted");
-      fetchAll();
-    } catch {
-      toast.error("Failed to delete");
-    }
+    await deleteTemplateAction(id);
   };
 
-  const useTemplate = async (id: string) => {
+  const handleUseTemplate = async (id: string) => {
     try {
-      await api.post(`/api/templates/${id}/use`, {
+      await useTemplateAction(id, {
         title: useTitle || undefined,
         dueDate: useDueDate || undefined,
       });
-      toast.success("Task created from template!");
       setUseTemplateId(null);
       setUseTitle("");
       setUseDueDate("");
       onTaskCreated();
-    } catch {
-      toast.error("Failed to create task");
-    }
+    } catch {}
   };
 
   const resetForm = () => {
@@ -346,7 +327,7 @@ export default function TemplateManager({ onClose, onTaskCreated }: Props) {
                       onChange={(e) => setUseDueDate(e.target.value)}
                     />
                     <button
-                      onClick={() => useTemplate(t._id)}
+                      onClick={() => handleUseTemplate(t._id)}
                       className="btn-primary text-xs px-3"
                     >
                       Create
