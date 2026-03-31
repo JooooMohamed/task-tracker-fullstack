@@ -2,9 +2,20 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/router";
 import toast from "react-hot-toast";
-import { User, Lock, ArrowLeft } from "lucide-react";
+import {
+  User,
+  Lock,
+  ArrowLeft,
+  Moon,
+  Sun,
+  Mail,
+  Shield,
+  Save,
+} from "lucide-react";
+import { useDarkMode } from "@/context/DarkModeContext";
 
 export default function Profile() {
+  const { darkMode, toggleDarkMode } = useDarkMode();
   const user = useAuthStore((state) => state.user);
   const updateProfile = useAuthStore((state) => state.updateProfile);
   const isLoading = useAuthStore((state) => state.isLoading);
@@ -65,27 +76,42 @@ export default function Profile() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-gray-600">Loading...</div>
+      <div className="min-h-screen gradient-mesh bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+        <div className="w-5 h-5 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-4 transition-colors">
-      <div className="w-full max-w-2xl bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 sm:p-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-              Profile
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Update your name and password
-            </p>
+    <div className="min-h-screen gradient-mesh bg-gray-50 dark:bg-gray-950 p-4 transition-colors">
+      <button
+        onClick={toggleDarkMode}
+        className="fixed top-4 right-4 p-2.5 bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg text-gray-600 dark:text-gray-300 rounded-xl shadow-lg hover:shadow-xl transition-all z-50 border border-gray-200/50 dark:border-gray-700/50"
+        aria-label="Toggle dark mode"
+        aria-pressed={darkMode}
+      >
+        {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
+
+      <div className="max-w-2xl mx-auto pt-12 animate-slide-up">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 shadow-lg shadow-indigo-500/25 flex items-center justify-center text-white text-xl font-bold">
+              {user.name?.charAt(0).toUpperCase() || "U"}
+            </div>
+            <div>
+              <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+                Profile Settings
+              </h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Manage your account details
+              </p>
+            </div>
           </div>
           <button
             onClick={() => router.push("/")}
-            className="text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+            className="btn-secondary flex items-center gap-1.5 text-sm"
             aria-label="Back to dashboard"
           >
             <ArrowLeft size={16} />
@@ -94,129 +120,176 @@ export default function Profile() {
         </div>
 
         <form onSubmit={handleSave} className="space-y-6">
-          <div>
-            <label
-              htmlFor="name"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              Name
-            </label>
-            <div className="mt-1 flex items-center gap-2">
-              <User
-                size={18}
-                className="text-gray-400 dark:text-gray-500"
-                aria-hidden="true"
-              />
-              <input
-                id="name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 focus:border-transparent outline-none"
-                placeholder="Your name"
-                autoComplete="name"
-              />
+          {/* Account Info Card */}
+          <div className="glass-card p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <User size={18} className="text-indigo-500" />
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Account Information
+              </h2>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label
+                  htmlFor="name"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
+                >
+                  Name
+                </label>
+                <div className="relative">
+                  <User
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    id="name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="input-field pl-10"
+                    placeholder="Your name"
+                    autoComplete="name"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+                  <input
+                    type="email"
+                    value={user.email || ""}
+                    disabled
+                    className="input-field pl-10 opacity-60 cursor-not-allowed"
+                  />
+                </div>
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                  Email cannot be changed
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="border-t pt-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-              Change Password
-            </h2>
+          {/* Password Card */}
+          <div className="glass-card p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <Shield size={18} className="text-indigo-500" />
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Change Password
+              </h2>
+            </div>
+
             <div className="space-y-4">
               <div>
                 <label
                   htmlFor="currentPassword"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
                 >
                   Current Password
                 </label>
-                <div className="mt-1 flex items-center gap-2">
+                <div className="relative">
                   <Lock
-                    size={18}
-                    className="text-gray-400 dark:text-gray-500"
-                    aria-hidden="true"
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                   />
                   <input
                     id="currentPassword"
                     type="password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 focus:border-transparent outline-none"
+                    className="input-field pl-10"
                     placeholder="••••••••"
                     autoComplete="current-password"
                   />
                 </div>
               </div>
-              <div>
-                <label
-                  htmlFor="newPassword"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  New Password
-                </label>
-                <div className="mt-1 flex items-center gap-2">
-                  <Lock
-                    size={18}
-                    className="text-gray-400 dark:text-gray-500"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="newPassword"
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 focus:border-transparent outline-none"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                  />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="newPassword"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
+                  >
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      size={16}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
+                    <input
+                      id="newPassword"
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="input-field pl-10"
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="confirmNewPassword"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
+                  >
+                    Confirm New Password
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      size={16}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
+                    <input
+                      id="confirmNewPassword"
+                      type="password"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      className="input-field pl-10"
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                    />
+                  </div>
                 </div>
               </div>
-              <div>
-                <label
-                  htmlFor="confirmNewPassword"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Confirm New Password
-                </label>
-                <div className="mt-1 flex items-center gap-2">
-                  <Lock
-                    size={18}
-                    className="text-gray-400 dark:text-gray-500"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="confirmNewPassword"
-                    type="password"
-                    value={confirmNewPassword}
-                    onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 focus:border-transparent outline-none"
-                    placeholder="••••••••"
-                    autoComplete="new-password"
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-gray-400 dark:text-gray-500">
                 Leave password fields empty if you only want to update your
                 name.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2">
+          {/* Actions */}
+          <div className="flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+              className="btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-4 focus-visible:ring-blue-200 transition-colors disabled:opacity-60"
+              className="btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save size={16} />
+                  Save Changes
+                </>
+              )}
             </button>
           </div>
         </form>

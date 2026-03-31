@@ -2,27 +2,133 @@
 @tailwind components;
 @tailwind utilities;
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    Segoe UI,
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    Fira Sans,
-    Droid Sans,
-    Helvetica Neue,
-    sans-serif;
-  height: 100%;
-  width: 100%;
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap");
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    --toast-bg: #fff;
+    --toast-color: #1f2937;
+    --toast-border: rgba(229, 231, 235, 0.5);
+  }
+
+  .dark body,
+  body.dark {
+    --toast-bg: #1f2937;
+    --toast-color: #f3f4f6;
+    --toast-border: rgba(55, 65, 81, 0.5);
+  }
+
+  html.dark {
+    --toast-bg: #1f2937;
+    --toast-color: #f3f4f6;
+    --toast-border: rgba(55, 65, 81, 0.5);
+  }
+
+  #__next {
+    min-height: 100vh;
+  }
+
+  ::selection {
+    @apply bg-indigo-200 dark:bg-indigo-800 text-indigo-900 dark:text-indigo-100;
+  }
+
+  /* Refined scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 dark:bg-gray-700 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400 dark:bg-gray-600;
+  }
 }
 
-#__next {
-  height: 100%;
-  width: 100%;
+@layer components {
+  /* Glass card effect */
+  .glass-card {
+    @apply bg-white/80 dark:bg-gray-800/80 backdrop-blur-xl border border-white/20 dark:border-gray-700/50 shadow-glass rounded-2xl;
+  }
+
+  /* Subtle gradient backgrounds */
+  .gradient-mesh {
+    background-image:
+      radial-gradient(
+        at 40% 20%,
+        rgba(99, 102, 241, 0.08) 0px,
+        transparent 50%
+      ),
+      radial-gradient(at 80% 0%, rgba(139, 92, 246, 0.06) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, rgba(59, 130, 246, 0.05) 0px, transparent 50%);
+  }
+
+  .dark .gradient-mesh {
+    background-image:
+      radial-gradient(
+        at 40% 20%,
+        rgba(99, 102, 241, 0.06) 0px,
+        transparent 50%
+      ),
+      radial-gradient(at 80% 0%, rgba(139, 92, 246, 0.04) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, rgba(59, 130, 246, 0.03) 0px, transparent 50%);
+  }
+
+  /* Branded button */
+  .btn-primary {
+    @apply bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700
+      text-white font-semibold px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg
+      transition-all duration-200 active:scale-[0.98]
+      focus-visible:ring-4 focus-visible:ring-indigo-300 dark:focus-visible:ring-indigo-800;
+  }
+
+  .btn-secondary {
+    @apply bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200
+      border border-gray-200 dark:border-gray-700
+      font-medium px-4 py-2 rounded-xl
+      hover:bg-gray-50 dark:hover:bg-gray-700 hover:border-gray-300 dark:hover:border-gray-600
+      transition-all duration-200 active:scale-[0.98]
+      shadow-sm hover:shadow;
+  }
+
+  /* Input styling */
+  .input-field {
+    @apply w-full px-4 py-2.5 bg-white dark:bg-gray-800/50
+      border border-gray-200 dark:border-gray-700
+      rounded-xl text-gray-900 dark:text-gray-100
+      placeholder-gray-400 dark:placeholder-gray-500
+      focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 dark:focus:border-indigo-500
+      outline-none transition-all duration-200;
+  }
+
+  /* Shimmer loading */
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      transparent 25%,
+      rgba(99, 102, 241, 0.08) 50%,
+      transparent 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  /* Fancy loading spinner */
+  .spinner {
+    @apply w-8 h-8 border-3 border-indigo-200 dark:border-indigo-800 border-t-indigo-600 dark:border-t-indigo-400 rounded-full animate-spin;
+  }
 }

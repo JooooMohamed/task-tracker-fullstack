@@ -1,8 +1,8 @@
 import { ITask } from "@/types/task";
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuthStore } from "@/store/authStore";
+import { useTaskStore } from "@/store/taskStore";
 import { useRouter } from "next/router";
-import api from "@/utils/api";
 import {
   LogOut,
   User,
@@ -20,13 +20,46 @@ import {
   AlertCircle,
   Filter,
   X,
+  LayoutGrid,
+  Zap,
+  BarChart3,
+  Users,
+  Repeat,
+  Timer,
+  ExternalLink,
+  Link2,
+  AlertTriangle,
+  Tag,
+  FileText,
+  Command,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useDarkMode } from "@/context/DarkModeContext";
+import KanbanBoard from "@/components/KanbanBoard";
+import SubtaskList from "@/components/SubtaskList";
+import TaskDetailModal from "@/components/TaskDetailModal";
+import NotificationBell from "@/components/NotificationBell";
+import LabelManager from "@/components/LabelManager";
+import TemplateManager from "@/components/TemplateManager";
+import DashboardWidgets from "@/components/DashboardWidgets";
+import CommandPalette from "@/components/CommandPalette";
 
 export default function Home() {
-  const [tasks, setTasks] = useState<ITask[]>([]);
-  const [isLoadingTasks, setIsLoadingTasks] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  // Task store
+  const tasks = useTaskStore((s) => s.tasks);
+  const isLoadingTasks = useTaskStore((s) => s.isLoading);
+  const currentPage = useTaskStore((s) => s.currentPage);
+  const totalPages = useTaskStore((s) => s.totalPages);
+  const totalTasks = useTaskStore((s) => s.totalTasks);
+  const fetchTasks = useTaskStore((s) => s.fetchTasks);
+  const addTaskAction = useTaskStore((s) => s.addTask);
+  const deleteTaskAction = useTaskStore((s) => s.deleteTask);
+  const updateTaskStatusAction = useTaskStore((s) => s.updateTaskStatus);
+  const updateTaskAction = useTaskStore((s) => s.updateTask);
+  const reorderTasksAction = useTaskStore((s) => s.reorderTasks);
+  const setTasksLocal = useTaskStore((s) => s.setTasks);
+
+  const { darkMode, toggleDarkMode } = useDarkMode();
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   // Track notified task IDs to avoid duplicate notifications
@@ -38,6 +71,11 @@ export default function Home() {
   );
   const [newDueDate, setNewDueDate] = useState("");
   const [newTags, setNewTags] = useState("");
+  const [newEstimatedMinutes, setNewEstimatedMinutes] = useState("");
+  const [newRecurrence, setNewRecurrence] = useState<
+    "none" | "daily" | "weekly" | "monthly"
+  >("none");
+  const [newRecurrenceEndDate, setNewRecurrenceEndDate] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -46,7 +84,9 @@ export default function Home() {
   const [sortBy, setSortBy] = useState<
     "manual" | "dueDate" | "priority" | "createdAt"
   >("createdAt");
-  const [view, setView] = useState<"list" | "calendar" | "timeline">("list");
+  const [view, setView] = useState<"list" | "board" | "calendar" | "timeline">(
+    "list",
+  );
   const [calendarView, setCalendarView] = useState<"month" | "week">("month");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [editingId, setEditingId] = useState("");
@@ -57,6 +97,10 @@ export default function Home() {
   );
   const [editDueDate, setEditDueDate] = useState("");
   const [editTags, setEditTags] = useState("");
+  const [editEstimatedMinutes, setEditEstimatedMinutes] = useState("");
+  const [selectedTask, setSelectedTask] = useState<ITask | null>(null);
+  const [showLabels, setShowLabels] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const isLoading = useAuthStore((state) => state.isLoading);
@@ -171,33 +215,7 @@ export default function Home() {
     initialize();
   }, [initialize]);
 
-  // Initialize dark mode from localStorage
-  useEffect(() => {
-    const savedDarkMode = localStorage.getItem("darkMode") === "true";
-    setDarkMode(savedDarkMode);
-    if (savedDarkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, []);
-
-  // Toggle dark mode
-  const toggleDarkMode = useCallback(() => {
-    setDarkMode((prev) => {
-      const newDarkMode = !prev;
-      localStorage.setItem("darkMode", String(newDarkMode));
-      if (newDarkMode) {
-        document.documentElement.classList.add("dark");
-        console.log("✅ Dark mode enabled - added 'dark' class to <html>");
-      } else {
-        document.documentElement.classList.remove("dark");
-        console.log("✅ Light mode enabled - removed 'dark' class from <html>");
-      }
-      console.log("Current HTML classes:", document.documentElement.className);
-      return newDarkMode;
-    });
-  }, []);
+  // Toggle dark mode keyboard shortcut uses context's toggleDarkMode
 
   const toggleNotifications = useCallback(() => {
     setNotificationsEnabled((prev) => {
@@ -220,27 +238,19 @@ export default function Home() {
       const next = [...tasks];
       const [moved] = next.splice(currentIndex, 1);
       next.splice(targetIndex, 0, moved);
-      setTasks(next);
-      api
-        .put("/api/tasks/reorder", {
-          orderedIds: next.map((task) => task._id),
-        })
-        .catch((error) => {
-          console.error("Failed to reorder tasks:", error);
-          toast.error("Failed to save task order");
-        });
+      reorderTasksAction(next.map((task) => task._id));
       setDragTaskId(null);
     },
-    [dragTaskId, tasks],
+    [dragTaskId, tasks, reorderTasksAction],
   );
 
   const handleDropOnStatus = useCallback(
     (status: "pending" | "in-progress" | "completed") => {
       if (!dragTaskId) return;
-      updateTaskStatus(dragTaskId, status);
+      updateTaskStatusAction(dragTaskId, status);
       setDragTaskId(null);
     },
-    [dragTaskId],
+    [dragTaskId, updateTaskStatusAction],
   );
 
   // Redirect to login if not authenticated
@@ -249,21 +259,6 @@ export default function Home() {
       router.push("/login");
     }
   }, [user, isLoading, router]);
-
-  // Fetch tasks
-  const fetchTasks = useCallback(async () => {
-    if (!user) return;
-    setIsLoadingTasks(true);
-    try {
-      const response = await api.get("/api/tasks");
-      setTasks(response.data);
-    } catch (error) {
-      console.error("Failed to fetch tasks:", error);
-      toast.error("Failed to load tasks");
-    } finally {
-      setIsLoadingTasks(false);
-    }
-  }, [user]);
 
   useEffect(() => {
     if (user) {
@@ -322,53 +317,36 @@ export default function Home() {
       toast.error("Task title is required");
       return;
     }
-    try {
-      await api.post("/api/tasks", {
-        title: newTask,
-        description: newDescription,
-        priority: newPriority,
-        dueDate: newDueDate || undefined,
-        tags: newTags ? newTags.split(",").map((t) => t.trim()) : [],
-      });
-      setNewTask("");
-      setNewDescription("");
-      setNewPriority("medium");
-      setNewDueDate("");
-      setNewTags("");
-      toast.success("Task created successfully!");
-      fetchTasks();
-    } catch (error) {
-      console.error("Failed to add task:", error);
-      toast.error("Failed to create task");
-    }
+    await addTaskAction({
+      title: newTask,
+      description: newDescription,
+      priority: newPriority,
+      dueDate: newDueDate || undefined,
+      tags: newTags ? newTags.split(",").map((t) => t.trim()) : [],
+      estimatedMinutes: newEstimatedMinutes
+        ? parseInt(newEstimatedMinutes)
+        : undefined,
+      recurrence: newRecurrence !== "none" ? newRecurrence : undefined,
+      recurrenceEndDate: newRecurrenceEndDate || undefined,
+    } as any);
+    setNewTask("");
+    setNewDescription("");
+    setNewPriority("medium");
+    setNewDueDate("");
+    setNewTags("");
+    setNewEstimatedMinutes("");
+    setNewRecurrence("none");
+    setNewRecurrenceEndDate("");
   };
 
   // Delete Task
-  const deleteTask = async (id: string) => {
-    try {
-      await api.delete(`/api/tasks/${id}`);
-      toast.success("Task deleted successfully!");
-      fetchTasks();
-    } catch (error) {
-      console.error("Failed to delete task:", error);
-      toast.error("Failed to delete task");
-    }
-  };
+  const deleteTask = (id: string) => deleteTaskAction(id);
 
   // Update Task Status
-  const updateTaskStatus = async (
+  const updateTaskStatus = (
     id: string,
     status: "pending" | "in-progress" | "completed",
-  ) => {
-    try {
-      await api.put(`/api/tasks/${id}`, { status });
-      toast.success("Status updated!");
-      fetchTasks();
-    } catch (error) {
-      console.error("Failed to update status:", error);
-      toast.error("Failed to update status");
-    }
-  };
+  ) => updateTaskStatusAction(id, status);
 
   // Export Tasks
   const exportTasks = (format: "json" | "csv") => {
@@ -424,6 +402,9 @@ export default function Home() {
     setEditPriority(task.priority || "medium");
     setEditDueDate(task.dueDate ? task.dueDate.split("T")[0] : "");
     setEditTags(task.tags ? task.tags.join(", ") : "");
+    setEditEstimatedMinutes(
+      task.estimatedMinutes ? String(task.estimatedMinutes) : "",
+    );
   };
 
   // Save Edit
@@ -433,19 +414,19 @@ export default function Home() {
       return;
     }
     try {
-      await api.put(`/api/tasks/${id}`, {
+      await updateTaskAction(id, {
         title: editText,
         description: editDescription,
         priority: editPriority,
         dueDate: editDueDate || undefined,
         tags: editTags ? editTags.split(",").map((t) => t.trim()) : [],
-      });
+        estimatedMinutes: editEstimatedMinutes
+          ? parseInt(editEstimatedMinutes)
+          : undefined,
+      } as any);
       setEditingId("");
-      toast.success("Task updated successfully!");
-      fetchTasks();
-    } catch (error) {
-      console.error("Failed to update task:", error);
-      toast.error("Failed to update task");
+    } catch {
+      // error handled by store
     }
   };
 
@@ -586,66 +567,123 @@ export default function Home() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-gray-600">Loading...</div>
+      <div className="min-h-screen gradient-mesh bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+        <div className="w-5 h-5 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
       {/* Navbar */}
-      <nav className="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+      <nav className="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-b border-gray-200/50 dark:border-gray-800/50">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2 sm:gap-3">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-100">
-              📋 <span className="hidden sm:inline">Task Tracker</span>
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-md shadow-indigo-500/20">
+              <span className="text-sm">📋</span>
+            </div>
+            <h1 className="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+              <span className="hidden sm:inline">Task Tracker</span>
               <span className="sm:hidden">Tasks</span>
             </h1>
           </div>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <div className="hidden sm:flex items-center gap-2 text-gray-700 dark:text-gray-300">
-              <User size={20} />
-              <span className="font-medium">{user.name}</span>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="hidden sm:flex items-center gap-2 mr-2 px-3 py-1.5 bg-gray-100/80 dark:bg-gray-800/80 rounded-xl">
+              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white text-xs font-bold">
+                {user.name?.charAt(0).toUpperCase()}
+              </div>
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {user.name}
+              </span>
             </div>
             <button
               onClick={() => router.push("/profile")}
-              className="flex items-center gap-1 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 px-2 py-1 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="flex items-center gap-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-sm"
               aria-label="Open profile"
             >
-              <User size={18} />
+              <User size={16} />
               <span className="hidden sm:inline">Profile</span>
             </button>
             <button
+              onClick={() => router.push("/planner")}
+              className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-200/50 dark:border-indigo-800/50 transition-all text-sm font-medium"
+              aria-label="AI Daily Planner"
+            >
+              <Zap size={16} />
+              <span className="hidden sm:inline">AI Planner</span>
+            </button>
+            <button
+              onClick={() => router.push("/analytics")}
+              className="flex items-center gap-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-sm"
+              aria-label="Analytics"
+            >
+              <BarChart3 size={16} />
+              <span className="hidden sm:inline">Analytics</span>
+            </button>
+            <button
+              onClick={() => router.push("/boards")}
+              className="flex items-center gap-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all text-sm"
+              aria-label="Boards"
+            >
+              <Users size={16} />
+              <span className="hidden sm:inline">Boards</span>
+            </button>
+            <button
+              onClick={() => router.push("/focus")}
+              className="flex items-center gap-1 text-rose-600 dark:text-rose-400 px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200/50 dark:border-rose-800/50 transition-all text-sm font-medium"
+              aria-label="Focus Timer"
+            >
+              <Timer size={16} />
+              <span className="hidden sm:inline">Focus</span>
+            </button>
+            <div className="w-px h-6 bg-gray-200 dark:bg-gray-700 mx-1 hidden sm:block" />
+            <button
+              onClick={() => setShowTemplates(true)}
+              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all"
+              aria-label="Templates"
+              title="Task Templates"
+            >
+              <FileText size={18} />
+            </button>
+            <button
+              onClick={() => setShowLabels(true)}
+              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all"
+              aria-label="Labels"
+              title="Manage Labels"
+            >
+              <Tag size={18} />
+            </button>
+            <NotificationBell />
+            <button
               onClick={toggleNotifications}
-              className="p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-blue-500"
-              aria-label="Toggle notifications"
+              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all"
+              aria-label="Toggle browser notifications"
               aria-pressed={notificationsEnabled}
               title={
                 notificationsEnabled
-                  ? "Notifications enabled"
-                  : "Notifications disabled"
+                  ? "Browser notifications enabled"
+                  : "Browser notifications disabled"
               }
             >
               {notificationsEnabled ? (
-                <Bell size={20} />
+                <Bell size={18} />
               ) : (
-                <BellOff size={20} />
+                <BellOff size={18} />
               )}
             </button>
             <button
               onClick={toggleDarkMode}
-              className="p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all"
               aria-label="Toggle dark mode"
               aria-pressed={darkMode}
             >
-              {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <button
               onClick={logout}
-              className="flex items-center gap-1 sm:gap-2 bg-red-500 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-red-600 transition-colors text-sm sm:text-base"
+              className="flex items-center gap-1 sm:gap-1.5 bg-red-500/10 text-red-600 dark:text-red-400 px-3 py-1.5 rounded-xl hover:bg-red-500/20 transition-all text-sm font-medium"
             >
-              <LogOut size={16} className="sm:w-[18px] sm:h-[18px]" />
+              <LogOut size={15} />
               <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
@@ -654,53 +692,19 @@ export default function Home() {
 
       {/* Main Content */}
       <div className="max-w-4xl mx-auto p-4 sm:p-6">
-        {/* Statistics Dashboard */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-3 sm:p-4">
-            <div className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium">
-              Total Tasks
-            </div>
-            <div className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-100 mt-1">
-              {tasks.length}
-            </div>
-            {sortBy === "manual" && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                Manual sort enables drag-and-drop reordering.
-              </p>
-            )}
-          </div>
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-3 sm:p-4">
-            <div className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium">
-              Pending
-            </div>
-            <div className="text-xl sm:text-2xl font-bold text-gray-600 dark:text-gray-300 mt-1">
-              {tasks.filter((t) => t.status === "pending").length}
-            </div>
-          </div>
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-3 sm:p-4">
-            <div className="text-orange-500 dark:text-orange-400 text-xs sm:text-sm font-medium">
-              In Progress
-            </div>
-            <div className="text-xl sm:text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">
-              {tasks.filter((t) => t.status === "in-progress").length}
-            </div>
-          </div>
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-3 sm:p-4">
-            <div className="text-green-500 dark:text-green-400 text-xs sm:text-sm font-medium">
-              Completed
-            </div>
-            <div className="text-xl sm:text-2xl font-bold text-green-600 dark:text-green-400 mt-1">
-              {tasks.filter((t) => t.status === "completed").length}
-            </div>
-          </div>
-        </div>
+        {/* Dashboard Widgets */}
+        <DashboardWidgets tasks={tasks} />
 
         {/* Keyboard Shortcuts Info */}
-        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-2 sm:p-3 mb-4 sm:mb-6">
+        <div className="bg-indigo-50/50 dark:bg-indigo-900/10 border border-indigo-200/50 dark:border-indigo-800/30 rounded-xl p-2 sm:p-3 mb-4 sm:mb-6">
           <p className="text-xs sm:text-sm text-blue-800 dark:text-blue-300">
             <span className="font-semibold">Keyboard shortcuts:</span>{" "}
             <span className="hidden sm:inline">
               Press{" "}
+              <kbd className="px-2 py-1 bg-white dark:bg-gray-700 border border-blue-300 dark:border-blue-700 rounded text-xs font-mono">
+                ⌘K
+              </kbd>{" "}
+              command palette,{" "}
               <kbd className="px-2 py-1 bg-white dark:bg-gray-700 border border-blue-300 dark:border-blue-700 rounded text-xs font-mono">
                 N
               </kbd>{" "}
@@ -727,59 +731,70 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 sm:p-6">
+        <div className="glass-card p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0 mb-4">
-            <h2 className="text-lg sm:text-xl font-semibold text-gray-800 dark:text-gray-100">
+            <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white tracking-tight">
               My Tasks
             </h2>
             <div className="flex gap-2 w-full sm:w-auto">
               {/* View Toggle */}
-              <div className="flex gap-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+              <div className="flex gap-0.5 bg-gray-100 dark:bg-gray-800 rounded-xl p-1">
                 <button
                   onClick={() => setView("list")}
-                  className={`px-3 py-1.5 rounded text-sm transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-sm transition-all ${
                     view === "list"
-                      ? "bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-100 shadow"
-                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                      ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm"
+                      : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
                   }`}
                   title="List View"
                 >
-                  <List size={18} />
+                  <List size={16} />
+                </button>
+                <button
+                  onClick={() => setView("board")}
+                  className={`px-3 py-1.5 rounded-lg text-sm transition-all ${
+                    view === "board"
+                      ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm"
+                      : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                  }`}
+                  title="Board View"
+                >
+                  <LayoutGrid size={16} />
                 </button>
                 <button
                   onClick={() => setView("calendar")}
-                  className={`px-3 py-1.5 rounded text-sm transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-sm transition-all ${
                     view === "calendar"
-                      ? "bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-100 shadow"
-                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                      ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm"
+                      : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
                   }`}
                   title="Calendar View"
                 >
-                  <Calendar size={18} />
+                  <Calendar size={16} />
                 </button>
                 <button
                   onClick={() => setView("timeline")}
-                  className={`px-3 py-1.5 rounded text-sm transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-sm transition-all ${
                     view === "timeline"
-                      ? "bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-100 shadow"
-                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                      ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm"
+                      : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
                   }`}
                   title="Timeline View"
                 >
-                  <Clock size={18} />
+                  <Clock size={16} />
                 </button>
               </div>
 
               <button
                 onClick={() => exportTasks("json")}
-                className="flex-1 sm:flex-none text-xs sm:text-sm px-2 sm:px-3 py-1 bg-indigo-500 text-white rounded hover:bg-indigo-600 transition-colors"
+                className="flex-1 sm:flex-none text-xs sm:text-sm px-3 py-1.5 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-500/20 transition-all font-medium"
               >
                 <span className="hidden sm:inline">Export JSON</span>
                 <span className="sm:hidden">JSON</span>
               </button>
               <button
                 onClick={() => exportTasks("csv")}
-                className="flex-1 sm:flex-none text-xs sm:text-sm px-2 sm:px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 transition-colors"
+                className="flex-1 sm:flex-none text-xs sm:text-sm px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl hover:bg-emerald-500/20 transition-all font-medium"
               >
                 <span className="hidden sm:inline">Export CSV</span>
                 <span className="sm:hidden">CSV</span>
@@ -792,14 +807,14 @@ export default function Home() {
             <input
               type="text"
               placeholder="Task title"
-              className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              className="input-field"
               value={newTask}
               onChange={(e) => setNewTask(e.target.value)}
               onKeyPress={(e) => e.key === "Enter" && addTask()}
             />
             <textarea
               placeholder="Task description (optional)"
-              className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
+              className="input-field resize-none"
               rows={2}
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
@@ -807,13 +822,13 @@ export default function Home() {
             <input
               type="text"
               placeholder="Tags (comma-separated, e.g., work, urgent, personal)"
-              className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              className="input-field"
               value={newTags}
               onChange={(e) => setNewTags(e.target.value)}
             />
             <div className="flex flex-col sm:flex-row gap-2">
               <select
-                className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm sm:text-base"
+                className="input-field text-sm sm:text-base"
                 value={newPriority}
                 onChange={(e) =>
                   setNewPriority(e.target.value as "low" | "medium" | "high")
@@ -825,14 +840,44 @@ export default function Home() {
               </select>
               <input
                 type="date"
-                className="flex-1 border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm sm:text-base"
+                className="input-field flex-1 text-sm sm:text-base"
                 value={newDueDate}
                 onChange={(e) => setNewDueDate(e.target.value)}
               />
-              <button
-                onClick={addTask}
-                className="bg-blue-500 text-white px-6 py-2 rounded hover:bg-blue-600 transition-colors"
+              <input
+                type="number"
+                placeholder="Est. min"
+                min="1"
+                max="480"
+                className="input-field w-24 text-sm sm:text-base"
+                value={newEstimatedMinutes}
+                onChange={(e) => setNewEstimatedMinutes(e.target.value)}
+              />
+              <select
+                className="input-field text-sm sm:text-base"
+                value={newRecurrence}
+                onChange={(e) =>
+                  setNewRecurrence(
+                    e.target.value as "none" | "daily" | "weekly" | "monthly",
+                  )
+                }
               >
+                <option value="none">No Repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+              {newRecurrence !== "none" && (
+                <input
+                  type="date"
+                  title="Recurrence end date (optional)"
+                  className="input-field text-sm sm:text-base"
+                  value={newRecurrenceEndDate}
+                  onChange={(e) => setNewRecurrenceEndDate(e.target.value)}
+                  placeholder="End date"
+                />
+              )}
+              <button onClick={addTask} className="btn-primary px-6 py-2.5">
                 Add Task
               </button>
             </div>
@@ -866,7 +911,7 @@ export default function Home() {
             <input
               type="text"
               placeholder="Search tasks..."
-              className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm sm:text-base"
+              className="input-field text-sm sm:text-base"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search tasks"
@@ -876,7 +921,7 @@ export default function Home() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
               {/* Status Filter */}
               <select
-                className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-xs sm:text-sm"
+                className="input-field text-xs sm:text-sm"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter by status"
@@ -889,7 +934,7 @@ export default function Home() {
 
               {/* Priority Filter */}
               <select
-                className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-xs sm:text-sm"
+                className="input-field text-xs sm:text-sm"
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
                 aria-label="Filter by priority"
@@ -902,7 +947,7 @@ export default function Home() {
 
               {/* Tag Filter */}
               <select
-                className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-xs sm:text-sm"
+                className="input-field text-xs sm:text-sm"
                 value={tagFilter}
                 onChange={(e) => setTagFilter(e.target.value)}
                 aria-label="Filter by tag"
@@ -917,7 +962,7 @@ export default function Home() {
 
               {/* Due Date Filter */}
               <select
-                className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-xs sm:text-sm"
+                className="input-field text-xs sm:text-sm"
                 value={dueDateFilter}
                 onChange={(e) => setDueDateFilter(e.target.value)}
                 aria-label="Filter by due date"
@@ -932,7 +977,7 @@ export default function Home() {
 
               {/* Sort By */}
               <select
-                className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-xs sm:text-sm col-span-2 sm:col-span-1"
+                className="input-field text-xs sm:text-sm col-span-2 sm:col-span-1"
                 value={sortBy}
                 onChange={(e) =>
                   setSortBy(
@@ -1105,7 +1150,7 @@ export default function Home() {
                           ? () => handleDropOnTask(task._id)
                           : undefined
                       }
-                      className={`bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 border-l-4 shadow-sm hover:shadow-md transition-all ${
+                      className={`bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm p-4 rounded-2xl border border-gray-200/50 dark:border-gray-700/50 border-l-4 shadow-sm hover:shadow-md transition-all ${
                         statusBorderClasses[task.status]
                       } ${
                         sortBy === "manual"
@@ -1117,7 +1162,7 @@ export default function Home() {
                         <div className="space-y-2">
                           <input
                             type="text"
-                            className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                            className="input-field"
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
                             onKeyPress={(e) =>
@@ -1125,7 +1170,7 @@ export default function Home() {
                             }
                           />
                           <textarea
-                            className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
+                            className="input-field resize-none"
                             rows={2}
                             value={editDescription}
                             onChange={(e) => setEditDescription(e.target.value)}
@@ -1133,13 +1178,13 @@ export default function Home() {
                           <input
                             type="text"
                             placeholder="Tags (comma-separated)"
-                            className="w-full border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                            className="input-field"
                             value={editTags}
                             onChange={(e) => setEditTags(e.target.value)}
                           />
                           <div className="flex gap-2">
                             <select
-                              className="border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                              className="input-field"
                               value={editPriority}
                               onChange={(e) =>
                                 setEditPriority(
@@ -1153,21 +1198,32 @@ export default function Home() {
                             </select>
                             <input
                               type="date"
-                              className="flex-1 border dark:border-gray-600 rounded p-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                              className="input-field flex-1"
                               value={editDueDate}
                               onChange={(e) => setEditDueDate(e.target.value)}
+                            />
+                            <input
+                              type="number"
+                              placeholder="Est. min"
+                              min="1"
+                              max="480"
+                              className="input-field w-24"
+                              value={editEstimatedMinutes}
+                              onChange={(e) =>
+                                setEditEstimatedMinutes(e.target.value)
+                              }
                             />
                           </div>
                           <div className="flex gap-2">
                             <button
                               onClick={() => saveEdit(task._id)}
-                              className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 transition-colors"
+                              className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-4 py-2 rounded-xl hover:bg-emerald-500/20 transition-all font-medium text-sm"
                             >
                               Save
                             </button>
                             <button
                               onClick={() => setEditingId("")}
-                              className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 transition-colors"
+                              className="btn-secondary text-sm"
                             >
                               Cancel
                             </button>
@@ -1256,8 +1312,40 @@ export default function Home() {
                                 {new Date(task.dueDate).toLocaleDateString()}
                               </span>
                             )}
+                            {task.recurrence && task.recurrence !== "none" && (
+                              <span className="text-xs px-2 py-1 bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded-full flex items-center gap-1">
+                                <Repeat size={10} />
+                                {task.recurrence}
+                              </span>
+                            )}
                           </div>
+                          {/* Subtasks */}
+                          <SubtaskList
+                            taskId={task._id}
+                            subtasks={task.subtasks || []}
+                            onUpdate={fetchTasks}
+                          />
+                          {/* Dependency indicator */}
+                          {task.dependencies &&
+                            task.dependencies.length > 0 && (
+                              <div className="flex items-center gap-1.5 mt-2 text-xs text-orange-600 dark:text-orange-400">
+                                <Link2 size={12} />
+                                <span>
+                                  {task.dependencies.length}{" "}
+                                  {task.dependencies.length === 1
+                                    ? "dependency"
+                                    : "dependencies"}
+                                </span>
+                              </div>
+                            )}
                           <div className="flex gap-2 mt-3">
+                            <button
+                              onClick={() => setSelectedTask(task)}
+                              className="flex-1 sm:flex-none bg-indigo-500 text-white px-3 py-1.5 text-xs sm:text-sm rounded hover:bg-indigo-600 transition-colors flex items-center justify-center gap-1"
+                            >
+                              <ExternalLink size={13} />
+                              Open
+                            </button>
                             <button
                               onClick={() => startEdit(task)}
                               className="flex-1 sm:flex-none bg-yellow-500 text-white px-3 py-1.5 text-xs sm:text-sm rounded hover:bg-yellow-600 transition-colors"
@@ -1277,6 +1365,18 @@ export default function Home() {
                   ))}
               </ul>
             </div>
+          )}
+
+          {/* Board (Kanban) View */}
+          {view === "board" && (
+            <KanbanBoard
+              tasks={tasks}
+              onStatusChange={updateTaskStatus}
+              onDelete={deleteTask}
+              onEdit={startEdit}
+              statusBadgeClasses={statusBadgeClasses}
+              priorityBadgeClasses={priorityBadgeClasses}
+            />
           )}
 
           {/* Calendar View */}
@@ -1692,6 +1792,33 @@ export default function Home() {
             </div>
           )}
 
+          {/* Pagination Controls */}
+          {!isLoadingTasks && tasks.length > 0 && totalPages > 1 && (
+            <div className="flex items-center justify-between mt-6 px-2">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Page {currentPage} of {totalPages} ({totalTasks} tasks)
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => fetchTasks(currentPage - 1)}
+                  disabled={currentPage <= 1}
+                  className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  onClick={() => fetchTasks(currentPage + 1)}
+                  disabled={currentPage >= totalPages}
+                  className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {!isLoadingTasks && tasks.length === 0 && (
             <div className="text-center py-12">
               <div className="text-gray-400 dark:text-gray-500 mb-2">
@@ -1719,6 +1846,41 @@ export default function Home() {
           )}
         </div>
       </div>
+
+      {/* Task Detail Modal */}
+      {selectedTask && (
+        <TaskDetailModal
+          task={selectedTask}
+          allTasks={tasks}
+          onClose={() => setSelectedTask(null)}
+          onUpdate={() => {
+            fetchTasks();
+          }}
+        />
+      )}
+
+      {/* Label Manager Modal */}
+      {showLabels && <LabelManager onClose={() => setShowLabels(false)} />}
+
+      {/* Template Manager Modal */}
+      {showTemplates && (
+        <TemplateManager
+          onClose={() => setShowTemplates(false)}
+          onTaskCreated={() => {
+            fetchTasks();
+            setShowTemplates(false);
+          }}
+        />
+      )}
+
+      {/* Command Palette */}
+      <CommandPalette
+        tasks={tasks}
+        onOpenTemplates={() => setShowTemplates(true)}
+        onOpenLabels={() => setShowLabels(true)}
+        onLogout={logout}
+        onSelectTask={(task) => setSelectedTask(task)}
+      />
     </div>
   );
 }
